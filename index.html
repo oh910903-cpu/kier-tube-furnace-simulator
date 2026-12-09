@@ -10,17 +10,16 @@
 <body>
   <header class="top">
     <div class="brand"><span class="symbol" aria-hidden="true">≈</span><div><strong>KIER · Tube Furnace</strong><small>튜브퍼니스 운전 시뮬레이터</small></div></div>
-    <nav aria-label="대시보드 메뉴"><a href="#overview">운전 현황</a><a href="#recipe-panel">운전 조건</a><a href="#history-panel">운전 기록</a></nav>
-    <span class="badge"><i></i> 모의 장비</span>
+    <span class="badge" id="workspace-badge">모의 운전</span>
   </header>
   <main id="dashboard" inert>
     <div class="workspace-tabs" role="tablist" aria-label="시뮬레이터 화면">
-      <button id="overview-tab" type="button" role="tab" aria-controls="overview-panel" aria-selected="true">운전 대시보드</button>
+      <button id="simulation-tab" type="button" role="tab" aria-controls="simulation-panel" aria-selected="true">모의 운전</button>
       <button id="trend-tab" type="button" role="tab" aria-controls="trend-panel" aria-selected="false" tabindex="-1">운전 추이</button>
       <button id="history-tab" type="button" role="tab" aria-controls="history-panel" aria-selected="false" tabindex="-1">운전 기록</button>
     </div>
-    <div id="overview-panel" role="tabpanel" aria-labelledby="overview-tab">
-    <section class="intro" id="overview"><div><h1>운전 대시보드</h1></div><label>운전 배속 <select id="speed"><option value="1">1×</option><option value="10" selected>10×</option><option value="60">60×</option></select></label></section>
+    <div id="simulation-panel" role="tabpanel" aria-labelledby="simulation-tab">
+    <section class="intro" id="overview"><div><h1>모의 운전</h1></div><label>운전 배속 <select id="speed"><option value="1">1×</option><option value="10" selected>10×</option><option value="60">60×</option></select></label></section>
     <section class="metrics" id="metrics" aria-label="장비 측정값"></section>
     <div class="layout">
       <section class="panel process" aria-labelledby="process-title">
@@ -66,7 +65,7 @@
       <p id="fault-status" role="status"></p>
     </section>
     <section class="panel manual">
-      <div class="heading"><h2>수동 제어</h2><div class="actions"><span id="manual-status" role="status"></span><button id="end-manual" disabled>수동 기록 종료</button></div></div>
+      <div class="heading"><h2>모의 장비 수동 제어</h2><div class="actions"><span id="manual-status" role="status"></span><button id="end-manual" disabled>수동 기록 종료</button></div></div>
       <div class="manual-channels" id="manual-channels"></div>
     </section>
     <section class="panel remote-control">
@@ -105,7 +104,7 @@
     </section>
     </div>
     <section class="panel history" id="history-panel" role="tabpanel" aria-labelledby="history-tab" hidden>
-      <div class="heading"><h2>운전 기록</h2><div class="actions">
+      <div class="heading"><h2>모의 운전 기록</h2><div class="actions">
         <button id="view-trend" type="button" disabled>선택한 기록 추이 보기</button>
         <details id="history-export" class="export-menu">
           <summary>Export</summary>
@@ -151,7 +150,7 @@
       <ul id="log" aria-label="최근 운전 이벤트"></ul>
     </section>
     <section class="panel trend" id="trend-panel" role="tabpanel" aria-labelledby="trend-tab" hidden>
-      <div class="heading"><h2>운전 추이</h2><div class="actions">
+      <div class="heading"><h2>모의 운전 추이</h2><div class="actions">
         <select id="chart-source" aria-label="운전 기록 종류"><option value="auto">자동 운전</option><option value="manual">수동 운전</option></select>
         <select id="history-run" aria-label="운전 기록 선택"><option value="">운전 기록 없음</option></select>
         <select id="series" aria-label="그래프 종류"><option value="temperature">퍼니스 온도</option><option value="flow">가스 유량</option></select>

@@ -795,7 +795,7 @@ function drawPreview(schedule) {
 }
 
 function renderPreview() {
-  if (!$("recipe-preview").open || $("overview-panel").hidden) return;
+  if (!$("recipe-preview").open || $("simulation-panel").hidden) return;
   let schedule;
   const startingTemperature = measured[0];
   try {
@@ -1235,7 +1235,7 @@ function openWorkspace(tab, focus = false) {
   }
   if (focus) tab.focus();
   if (tab === $("trend-tab")) chart();
-  if (tab === $("overview-tab")) renderPreview();
+  if (tab === $("simulation-tab")) renderPreview();
 }
 
 workspaceTabs.forEach((tab, i) => {
@@ -1253,13 +1253,9 @@ workspaceTabs.forEach((tab, i) => {
   };
 });
 $("view-trend").onclick = () => openWorkspace($("trend-tab"), true);
-document.querySelectorAll(".top nav a").forEach(link => {
-  link.addEventListener("click", () => {
-    const tab = link.hash === "#history-panel" ? $("history-tab") : $("overview-tab");
-    openWorkspace(tab);
-  });
-});
 if (location.hash === "#history-panel") openWorkspace($("history-tab"));
+if (["#overview", "#recipe-panel", "#simulation-panel"].includes(location.hash)) openWorkspace($("simulation-tab"));
+
 
 function tick() {
   const now = performance.now();
