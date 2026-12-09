@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>튜브퍼니스 운전 시뮬레이터</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="symbol" aria-hidden="true">≈</span><div><strong>KIER · Tube Furnace</strong><small>튜브퍼니스 운전 시뮬레이터</small></div></div>
+    <nav aria-label="대시보드 메뉴"><a href="#overview">운전 현황</a><a href="#recipe-panel">운전 조건</a><a href="#history-panel">운전 기록</a></nav>
+    <span class="badge"><i></i> 모의 장비</span>
+  </header>
+  <main id="dashboard" inert>
+    <div class="workspace-tabs" role="tablist" aria-label="시뮬레이터 화면">
+      <button id="overview-tab" type="button" role="tab" aria-controls="overview-panel" aria-selected="true">운전 대시보드</button>
+      <button id="trend-tab" type="button" role="tab" aria-controls="trend-panel" aria-selected="false" tabindex="-1">운전 추이</button>
+      <button id="history-tab" type="button" role="tab" aria-controls="history-panel" aria-selected="false" tabindex="-1">운전 기록</button>
+    </div>
+    <div id="overview-panel" role="tabpanel" aria-labelledby="overview-tab">
+    <section class="intro" id="overview"><div><h1>운전 대시보드</h1></div><label>운전 배속 <select id="speed"><option value="1">1×</option><option value="10" selected>10×</option><option value="60">60×</option></select></label></section>
+    <section class="metrics" id="metrics" aria-label="장비 측정값"></section>
+    <div class="layout">
+      <section class="panel process" aria-labelledby="process-title">
+        <div class="heading"><h2 id="process-title">반응 경로 모식도</h2><span class="process-note">모의 배관 구성</span></div>
+        <div class="process-map" id="process-map" data-flow="false" data-hot="false">
+          <ol class="process-inlets" id="process-inlets" aria-label="가스 유입 MFC 채널"></ol>
+          <span class="process-collector" aria-hidden="true"></span>
+          <div class="process-chain">
+            <div class="process-node process-furnace">
+              <div class="furnace-icon" aria-hidden="true"><span></span><i></i></div>
+              <h3>튜브퍼니스</h3>
+              <p><strong id="process-temp">25.0</strong> °C</p>
+            </div>
+            <div class="process-pipe" aria-hidden="true"></div>
+            <div class="process-node process-exhaust">
+              <span class="process-outlet" aria-hidden="true">↗</span>
+              <h3>배출</h3>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="panel controls">
+        <div class="heading"><h2>운전 제어</h2><span id="state" class="state" role="status"></span></div>
+        <dl><div><dt>현재 단계</dt><dd id="step"></dd></div><div><dt>단계 상태</dt><dd id="step-phase"></dd></div><div><dt>단계 남은 시간</dt><dd id="remaining"></dd></div><div><dt>전체 남은 시간</dt><dd id="total"></dd></div></dl>
+        <p class="timing-note" id="timing-runtime-note" hidden>남은 시간에는 온도 도달 대기 시간이 포함되지 않습니다.</p>
+        <progress id="progress" aria-label="전체 운전 진행률" max="1" value="0"></progress>
+        <div class="control-buttons"><button id="arm">운전 준비</button><button class="primary" id="run">시작</button><button id="pause">일시정지</button><button class="danger" id="stop">정지</button></div>
+        <p class="alarm" id="alarm" role="status"></p>
+      </section>
+    </div>
+    <section class="panel fault-test" aria-labelledby="fault-title">
+      <div class="heading"><h2 id="fault-title">이상 상황 테스트</h2><span class="process-note">모의 운전에서만 적용</span></div>
+      <div class="actions fault-actions">
+        <label>이상 상황 <select id="fault-kind">
+          <option value="overheat">과온</option>
+          <option value="low-flow">유량 부족</option>
+          <option value="sensor-loss">온도 센서 끊김</option>
+        </select></label>
+        <label id="fault-channel-label" hidden>가스 채널 <select id="fault-channel"></select></label>
+        <button id="inject-fault" type="button" class="danger" disabled>이상 발생</button>
+        <button id="clear-fault" type="button" disabled>알람 해제</button>
+      </div>
+      <p id="fault-status" role="status"></p>
+    </section>
+    <section class="panel manual">
+      <div class="heading"><h2>수동 제어</h2><div class="actions"><span id="manual-status" role="status"></span><button id="end-manual" disabled>수동 기록 종료</button></div></div>
+      <div class="manual-channels" id="manual-channels"></div>
+    </section>
+    <section class="panel remote-control">
+      <div class="heading">
+        <button id="remote-control" type="button" aria-expanded="false" aria-controls="remote-panel">MFC Remote Control</button>
+        <span id="remote-status" class="process-note">MFC 5–8 · 출력 꺼짐</span>
+      </div>
+      <div id="remote-panel" hidden>
+        <p class="timing-note">외부 장치용 모의 가스 채널 · 퍼니스 운전과 별도로 조작합니다.</p>
+        <div class="manual-channels" id="remote-channels"></div>
+      </div>
+    </section>
+    <section class="panel recipe" id="recipe-panel">
+      <div class="heading"><h2>운전 조건</h2><div class="actions"><button id="load">JSON 불러오기</button><input id="file" type="file" accept=".json,application/json" hidden><button id="save">JSON 저장</button><button id="add">＋ 단계 추가</button></div></div>
+      <p id="message" role="status"></p>
+      <p class="timing-note" id="timing-note">목표 온도 도달 후를 선택하면 측정 온도가 목표의 ±2°C 이내에 들어왔을 때 유지 시간을 세기 시작합니다.</p>
+      <div class="table-wrap"><table><thead><tr><th>단계</th><th>단계 이름</th><th>온도 (°C)</th><th>시간 (분:초)</th><th>시간 시작</th><th>N₂ (sccm)</th><th>H₂ (sccm)</th><th>CO (sccm)</th><th>CO₂ (sccm)</th><th>삭제</th></tr></thead><tbody id="recipe"></tbody></table></div>
+      <details id="recipe-preview" class="recipe-preview">
+        <summary>운전 전 조건 미리보기</summary>
+        <p id="preview-error" role="status"></p>
+        <div id="preview-content">
+          <div class="heading">
+            <p id="preview-summary"></p>
+            <button id="refresh-preview" type="button">현재 온도로 다시 계산</button>
+          </div>
+          <div class="legend" id="preview-legend"></div>
+          <canvas id="preview-chart" role="img" aria-label="예상 운전 시간에 따른 단계별 온도와 가스 유량 설정값"></canvas>
+          <div class="table-wrap">
+            <table aria-label="예상 단계별 운전 시간">
+              <thead><tr><th>단계</th><th>단계 이름</th><th>시작 시점</th><th>목표 온도 (°C)</th><th>예상 도달 대기</th><th>설정 시간</th><th>종료 시점</th></tr></thead>
+              <tbody id="preview-steps"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </section>
+    </div>
+    <section class="panel history" id="history-panel" role="tabpanel" aria-labelledby="history-tab" hidden>
+      <div class="heading"><h2>운전 기록</h2><div class="actions">
+        <button id="view-trend" type="button" disabled>선택한 기록 추이 보기</button>
+        <details id="history-export" class="export-menu">
+          <summary>Export</summary>
+          <div class="export-options">
+            <button id="csv" type="button" title="선택한 자동 운전의 측정 데이터를 저장합니다">자동 운전 CSV</button>
+            <button id="manual-csv" type="button" title="선택한 수동 운전의 측정 데이터를 저장합니다">수동 운전 CSV</button>
+            <button id="run-list-csv" type="button" disabled>필터 결과 CSV</button>
+            <button id="checked-runs-csv" type="button" disabled>체크한 기록 CSV</button>
+          </div>
+        </details>
+        <button id="run-list-delete" type="button" class="danger" disabled>필터 결과 삭제</button>
+        <button id="checked-runs-delete" type="button" class="danger" disabled>체크한 기록 삭제</button>
+      </div></div>
+      <div class="actions run-filters">
+        <label>이름 검색 <input id="run-search" type="search" placeholder="기록 이름 입력"></label>
+        <label>운전 종류 <select id="run-kind-filter">
+          <option value="all">전체</option>
+          <option value="auto">자동 운전</option>
+          <option value="manual">수동 운전</option>
+        </select></label>
+        <label>시작일 <input id="run-date-from" type="date"></label>
+        <label>종료일 <input id="run-date-to" type="date"></label>
+      </div>
+      <p id="run-filter-status" role="status"></p>
+      <p id="run-list-message" role="status"></p>
+      <div class="table-wrap">
+        <table class="run-table" aria-label="저장된 운전 목록">
+          <thead><tr><th scope="col"><label class="check-all"><input id="check-all-runs" type="checkbox" disabled> 전체 선택</label></th><th scope="col">이름</th><th scope="col">종류</th><th scope="col">시작 시각</th><th scope="col">상태</th><th scope="col">선택</th></tr></thead>
+          <tbody id="run-list"></tbody>
+        </table>
+      </div>
+      <form id="run-management" class="run-management" hidden>
+        <label for="run-name" id="run-name-label">운전 기록 이름</label>
+        <div class="actions">
+          <input id="run-name" type="text" maxlength="80" required>
+          <button id="rename-run" type="submit">이름 저장</button>
+          <button id="delete-run" type="button" class="danger">기록 삭제</button>
+        </div>
+        <span id="run-message" role="status"></span>
+      </form>
+      <p id="history-status" role="status"></p>
+      <h3 class="event-title">운전 이벤트</h3>
+      <ul id="log" aria-label="최근 운전 이벤트"></ul>
+    </section>
+    <section class="panel trend" id="trend-panel" role="tabpanel" aria-labelledby="trend-tab" hidden>
+      <div class="heading"><h2>운전 추이</h2><div class="actions">
+        <select id="chart-source" aria-label="운전 기록 종류"><option value="auto">자동 운전</option><option value="manual">수동 운전</option></select>
+        <select id="history-run" aria-label="운전 기록 선택"><option value="">운전 기록 없음</option></select>
+        <select id="series" aria-label="그래프 종류"><option value="temperature">퍼니스 온도</option><option value="flow">가스 유량</option></select>
+      </div></div>
+      <div id="legend" class="legend"></div>
+      <canvas id="chart" role="img" aria-label="운전 시간에 따른 설정값과 측정값 그래프"></canvas>
+    </section>
+  </main>
+</body>
+</html>
