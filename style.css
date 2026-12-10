@@ -188,3 +188,8 @@ button:not(:disabled):active{transform:translateY(1px)}
   .process-node h3{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){.process-map[data-flow="true"] .process-pipe{animation:none}}
+.chart-range{margin:10px 0;color:var(--muted)}
+.chart-range summary{cursor:pointer;width:fit-content}
+.chart-range form{align-items:end;margin-top:8px}
+.chart-range input{display:block;width:8em;margin-top:4px}
+.chart-range .timing-note:empty{display:none}

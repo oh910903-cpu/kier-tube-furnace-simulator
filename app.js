@@ -359,7 +359,7 @@ function filteredRuns() {
     .filter(history => kind === "all" || history.kind === kind)
     .flatMap(history => history.runs
       .filter(run => !(from || to) || (run.id !== 0 && run.id >= firstDay && run.id < lastDayEnd))
-      .filter(run => displayRunName(history, run).normalize().toLocaleLowerCase().includes(query))
+      .filter(run => runLabel(history, run).normalize().toLocaleLowerCase().includes(query))
       .map(run => ({ history, run })));
   entries.sort((a, b) => b.run.id - a.run.id);
   return { entries, invalidDates };
@@ -370,7 +370,7 @@ function runListValues(history, run) {
   const active = run === history.active;
   const status = active && history.kind === "auto" && mode === "paused" ? "일시정지"
     : active && (history.kind === "manual" || mode === "running") ? "기록 중" : "저장됨";
-  return [displayRunName(history, run), historyLabel(history), date, status];
+  return [runLabel(history, run), historyLabel(history), date, status];
 }
 
 function runKey(history, run) {
@@ -443,10 +443,6 @@ function renderRunList() {
     if (checkbox.dataset.runKey === focused) checkbox.focus();
     if (button.dataset.runKey === focused) button.focus();
   }
-}
-
-function displayRunName(history, run) {
-  return run.name || (run.id === 0 ? runLabel(history, run) : "이름 없음");
 }
 
 function fillRunName() {
@@ -838,6 +834,55 @@ function renderLegend() {
   }));
 }
 
+const trendRanges = { temperature: {}, flow: {} };
+const trendUnits = { temperature: "°C", flow: "sccm" };
+const trendTick = new Intl.NumberFormat("ko-KR", { maximumSignificantDigits: 8, useGrouping: false });
+
+function syncTrendRangeControls() {
+  const type = $("series").value;
+  const range = trendRanges[type];
+  for (const axis of ["x", "y"]) {
+    ["min", "max"].forEach((bound, index) => {
+      $(`chart-${axis}-${bound}`).value = range[axis]?.[index] ?? "";
+    });
+  }
+  const unit = trendUnits[type];
+  $("chart-y-min-label").textContent = `Y 최솟값 (${unit})`;
+  $("chart-y-max-label").textContent = `Y 최댓값 (${unit})`;
+  $("chart").setAttribute("aria-label", `경과 시간(분)에 따른 ${type === "temperature" ? "퍼니스 온도" : "가스 유량"} 설정값과 측정값(${unit}) 그래프`);
+  $("chart-range-message").textContent = "";
+}
+
+function readTrendRange(axis) {
+  const low = $(`chart-${axis}-min`);
+  const high = $(`chart-${axis}-max`);
+  if (!low.value && !high.value) return undefined;
+  const bounds = [low.valueAsNumber, high.valueAsNumber];
+  const factor = axis === "x" ? 60 : 1;
+  if (!bounds.every(value => Number.isFinite(value * factor)) ||
+      !(bounds[0] < bounds[1]) || !Number.isFinite((bounds[1] - bounds[0]) * factor)) {
+    throw new Error(`${axis.toUpperCase()}축 범위의 두 값을 입력하고 시작값을 종료값보다 작게 설정하세요.`);
+  }
+  return bounds;
+}
+
+$("chart-range-form").onsubmit = event => {
+  event.preventDefault();
+  try {
+    trendRanges[$("series").value] = { x: readTrendRange("x"), y: readTrendRange("y") };
+    $("chart-range-message").textContent = "축 범위를 적용했습니다.";
+    chart();
+  } catch (error) {
+    $("chart-range-message").textContent = error.message;
+  }
+};
+
+$("chart-range-reset").onclick = () => {
+  trendRanges[$("series").value] = {};
+  syncTrendRangeControls();
+  chart();
+};
+
 function chart() {
   const canvas = $("chart");
   const width = canvas.clientWidth;
@@ -851,60 +896,94 @@ function chart() {
   const context = canvas.getContext("2d");
   context.setTransform(scale, 0, 0, scale, 0, 0);
   context.clearRect(0, 0, width, height);
-  const lines = series[$("series").value];
-  const plot = { left: 43, right: width - 15, top: 12, bottom: height - 30 };
+  const type = $("series").value;
+  const lines = series[type];
+  const range = trendRanges[type];
+  const plot = { left: 66, right: width - 15, top: 12, bottom: height - 48 };
   const history = currentHistory();
   const isManual = history.kind === "manual";
   const source = selectedReadings(history);
   const time = source.at(-1)?.time ?? 0;
-  const liveAuto = !isManual && history.selected === history.active?.id && ["running", "paused"].includes(mode);
-  const end = Math.max(time, liveAuto ? duration : 0, 60);
-  const cutoff = Math.max(0, time - 3600);
-  const visible = [];
-  for (let i = source.length - 1; i >= 0 && source[i].time >= cutoff; i--) {
-    visible.push(source[i]);
-  }
-  visible.reverse();
+  const liveAuto = history.kind === "auto" && history.selected === history.active?.id && ["running", "paused"].includes(mode);
+  const automaticStart = Math.max(0, time - 3600);
+  const [cutoff, end] = range.x?.map(minutes => minutes * 60) ??
+    [automaticStart, Math.max(time, liveAuto ? duration : 0, 60)];
+  let endIndex = source.length;
+  while (endIndex > 0 && source[endIndex - 1].time > end) endIndex--;
+  let firstIndex = endIndex;
+  while (firstIndex > 0 && source[firstIndex - 1].time >= cutoff) firstIndex--;
+  const visible = source.slice(firstIndex, endIndex);
   let maximum = 50;
+  let minimum = 0;
   for (const sample of visible) {
-    for (const line of lines) maximum = Math.max(maximum, (line.sv ? sample.target : sample.measured)[line.i]);
+    for (const line of lines) {
+      const value = (line.sv ? sample.target : sample.measured)[line.i];
+      if (!Number.isFinite(value)) continue;
+      maximum = Math.max(maximum, value);
+
+    }
   }
   if (liveAuto && lines[0].i === 0) {
     for (const row of program) maximum = Math.max(maximum, row.temperature);
   }
-  maximum = Math.ceil(maximum / 50) * 50;
+  [minimum, maximum] = range.y ?? [Math.floor(minimum / 10) * 10, Math.ceil(maximum / 50) * 50];
   const x = t => plot.left + (t - cutoff) / (end - cutoff) * (plot.right - plot.left);
-  const y = v => plot.bottom - v / maximum * (plot.bottom - plot.top);
+  const y = v => plot.bottom - (v - minimum) / (maximum - minimum) * (plot.bottom - plot.top);
   context.font = "11px Segoe UI";
   context.strokeStyle = "#303a4b";
   context.fillStyle = "#aab7cc";
   for (let i = 0; i <= 4; i++) {
-    const value = i * maximum / 4;
+    const value = minimum + i * (maximum - minimum) / 4;
     const level = y(value);
     context.beginPath();
     context.moveTo(plot.left, level);
     context.lineTo(plot.right, level);
     context.stroke();
     context.textAlign = "right";
-    context.fillText(String(value), plot.left - 7, level + 4);
-    context.textAlign = i === 4 ? "right" : "center";
-    const time = cutoff + (end - cutoff) * i / 4;
-    context.fillText(clock(time), x(time), height - 8);
+    context.fillText(trendTick.format(value), plot.left - 7, level + 4, plot.left - 23);
   }
+  const firstMinute = cutoff / 60;
+  const lastMinute = end / 60;
+  const minuteStep = Math.max(1, Math.ceil((lastMinute - firstMinute) / 4));
+  const firstTick = Math.ceil(firstMinute / minuteStep) * minuteStep;
+  for (let i = 0; i <= 4; i++) {
+    const minute = firstTick + i * minuteStep;
+    if (minute > lastMinute) break;
+    const position = x(minute * 60);
+    context.beginPath();
+    context.moveTo(position, plot.top);
+    context.lineTo(position, plot.bottom);
+    context.stroke();
+    context.textAlign = position > plot.right - 15 ? "right" : "center";
+    context.fillText(String(minute), position, plot.bottom + 16);
+  }
+  context.textAlign = "center";
+  context.fillText("경과 시간 (분)", (plot.left + plot.right) / 2, height - 7);
+  context.save();
+  context.translate(13, (plot.top + plot.bottom) / 2);
+  context.rotate(-Math.PI / 2);
+  context.fillText(type === "temperature" ? "온도 (°C)" : "유량 (sccm)", 0, 0);
+  context.restore();
   if (!visible.length) {
     context.textAlign = "center";
-    const hint = isManual ? "채널을 켜면 수동 운전 측정값이 표시됩니다" : "운전을 시작하면 측정값이 표시됩니다";
+    const hint = source.length ? "선택한 시간 범위에 측정값이 없습니다"
+      : isManual ? "채널을 켜면 수동 운전 측정값이 표시됩니다" : "운전을 시작하면 측정값이 표시됩니다";
     context.fillText(hint, (plot.left + plot.right) / 2, height / 2);
   }
+  const plotted = source.slice(Math.max(0, firstIndex - 1), Math.min(source.length, endIndex + 1));
+  context.save();
+  context.beginPath();
+  context.rect(plot.left, plot.top, plot.right - plot.left, plot.bottom - plot.top);
+  context.clip();
   for (const line of lines) {
     context.strokeStyle = line.color;
     context.lineWidth = 1.7;
     context.setLineDash(line.sv ? [5, 4] : []);
     context.beginPath();
     let connected = false;
-    for (const sample of visible) {
+    for (const sample of plotted) {
       const value = (line.sv ? sample.target : sample.measured)[line.i];
-      if (value === null) {
+      if (!Number.isFinite(value)) {
         connected = false;
         continue;
       }
@@ -914,7 +993,7 @@ function chart() {
     }
     context.stroke();
   }
-  context.setLineDash([]);
+  context.restore();
 }
 
 function render() {
@@ -1180,7 +1259,7 @@ $("check-all-runs").onchange = event => {
   }
   renderRunList();
 };
-$("series").onchange = () => { renderLegend(); chart(); };
+$("series").onchange = () => { syncTrendRangeControls(); renderLegend(); chart(); };
 $("chart-source").onchange = () => { showHistory(currentHistory()); render(); };
 $("history-run").onchange = () => selectRun(currentHistory(), Number($("history-run").value));
 $("run-search").oninput = renderRunList;
@@ -1283,6 +1362,7 @@ async function initialize() {
     storageError();
   }
   renderRecipe();
+  syncTrendRangeControls();
   renderLegend();
   renderRuns();
   fillRunName();

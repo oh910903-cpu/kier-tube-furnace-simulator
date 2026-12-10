@@ -14,9 +14,9 @@
   </header>
   <main id="dashboard" inert>
     <div class="workspace-tabs" role="tablist" aria-label="시뮬레이터 화면">
-      <button id="simulation-tab" type="button" role="tab" aria-controls="simulation-panel" aria-selected="true">모의 운전</button>
       <button id="trend-tab" type="button" role="tab" aria-controls="trend-panel" aria-selected="false" tabindex="-1">운전 추이</button>
       <button id="history-tab" type="button" role="tab" aria-controls="history-panel" aria-selected="false" tabindex="-1">운전 기록</button>
+      <button id="simulation-tab" type="button" role="tab" aria-controls="simulation-panel" aria-selected="true">모의 운전</button>
     </div>
     <div id="simulation-panel" role="tabpanel" aria-labelledby="simulation-tab">
     <section class="intro" id="overview"><div><h1>모의 운전</h1></div><label>운전 배속 <select id="speed"><option value="1">1×</option><option value="10" selected>10×</option><option value="60">60×</option></select></label></section>
@@ -156,6 +156,18 @@
         <select id="series" aria-label="그래프 종류"><option value="temperature">퍼니스 온도</option><option value="flow">가스 유량</option></select>
       </div></div>
       <div id="legend" class="legend"></div>
+      <details class="chart-range">
+        <summary>축 범위 설정</summary>
+        <form id="chart-range-form" class="actions">
+          <label>X 시작 (분) <input id="chart-x-min" type="number" min="0" step="any" placeholder="자동"></label>
+          <label>X 종료 (분) <input id="chart-x-max" type="number" min="0" step="any" placeholder="자동"></label>
+          <label><span id="chart-y-min-label">Y 최솟값 (°C)</span> <input id="chart-y-min" type="number" step="any" placeholder="자동"></label>
+          <label><span id="chart-y-max-label">Y 최댓값 (°C)</span> <input id="chart-y-max" type="number" step="any" placeholder="자동"></label>
+          <button type="submit">적용</button>
+          <button id="chart-range-reset" type="button">자동 범위</button>
+        </form>
+        <p id="chart-range-message" class="timing-note" role="status"></p>
+      </details>
       <canvas id="chart" role="img" aria-label="운전 시간에 따른 설정값과 측정값 그래프"></canvas>
     </section>
   </main>
